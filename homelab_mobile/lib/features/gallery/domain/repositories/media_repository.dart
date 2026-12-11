@@ -7,7 +7,8 @@ abstract class MediaRepository {
   ///
   /// [skip] — number of items to skip (offset)
   /// [limit] — max items to return (1–100)
-  /// [filterType] — optional `'image'` or `'video'` to filter server-side
+  /// [filterType] — `'image'`, `'video'` or `'document'` to filter
+  /// server-side; photos and videos when omitted
   Future<MediaPage> getMedia({
     int skip = 0,
     int limit = 50,

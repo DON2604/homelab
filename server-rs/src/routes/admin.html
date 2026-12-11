@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Homelab server</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0f1115; --card: #181b22; --line: #2a2f3a; --text: #e6e8ee; --muted: #9aa1b0;
+    --accent: #8b7cf6; --ok: #34c77b; --warn: #f0b429; --bad: #ef5d5d;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  h2 { font-size: 17px; margin: 0 0 12px; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px; margin-bottom: 18px; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .url { font: 600 16px ui-monospace, Consolas, monospace; background: #0b0d11; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; word-break: break-all; }
+  input[type=text], input[type=password] { flex: 1; min-width: 220px; background: #0b0d11; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; font: inherit; }
+  button { background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 9px 16px; font: 600 14px inherit; cursor: pointer; }
+  button.secondary { background: #2a2f3a; }
+  button:disabled { opacity: .5; cursor: default; }
+  label { display: block; color: var(--muted); font-size: 13px; margin: 12px 0 6px; }
+  .providers { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+  .provider { border: 1px solid var(--line); border-radius: 10px; padding: 12px; cursor: pointer; }
+  .provider input { margin-right: 6px; }
+  .provider small { display: block; color: var(--muted); margin-top: 4px; }
+  .provider:has(input:checked) { border-color: var(--accent); background: #1e1b33; }
+  .hint { color: var(--muted); font-size: 13px; margin: 8px 0 0; }
+  .hint a { color: var(--accent); }
+  .status { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+  .dot.running { background: var(--ok); } .dot.starting { background: var(--warn); } .dot.failed { background: var(--bad); }
+  .warn { color: var(--warn); } .bad { color: var(--bad); }
+  details { margin-top: 14px; }
+  pre { background: #0b0d11; border: 1px solid var(--line); border-radius: 8px; padding: 10px; max-height: 260px; overflow: auto; font-size: 12px; white-space: pre-wrap; word-break: break-all; }
+  .folders { list-style: none; padding: 0; margin: 0 0 12px; }
+  .folder { display: flex; gap: 10px; align-items: center; background: #0b0d11; border: 1px solid var(--line); border-radius: 8px; padding: 8px 8px 8px 12px; margin-bottom: 8px; }
+  .folder .path { flex: 1; font: 14px ui-monospace, Consolas, monospace; word-break: break-all; }
+  .folder .missing { color: var(--warn); font-size: 12px; }
+  .folder button { padding: 6px 12px; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Homelab server</h1>
+  <p class="sub">This page is only reachable from this computer. <span id="version"></span></p>
+
+  <section class="card">
+    <h2>Connect your phone</h2>
+    <p class="hint" style="margin-top:0">On the same Wi-Fi, enter this address in the app (tap the Online/Offline indicator).</p>
+    <div class="row" style="margin-top:10px">
+      <div class="url" id="lan-url">…</div>
+      <button class="secondary" data-copy="lan-url">Copy</button>
+    </div>
+    <p class="hint" id="lan-missing"></p>
+  </section>
+
+  <section class="card">
+    <h2>Shared folders</h2>
+    <p class="hint" style="margin:0 0 12px">Photos, videos and documents (PDF, Word, PowerPoint, Excel, text) in these folders appear in the app.</p>
+    <ul class="folders" id="folders"></ul>
+    <div class="row">
+      <input type="text" id="new-folder" spellcheck="false" placeholder="Paste a folder path, e.g. D:\Photos\Camera">
+      <button id="add-folder">Add folder</button>
+    </div>
+    <p class="hint" id="camera-hint"></p>
+  </section>
+
+  <section class="card">
+    <h2>Access from anywhere</h2>
+    <div class="providers">
+      <label class="provider"><input type="radio" name="provider" value="cloudflare_quick">Cloudflare quick tunnel
+        <small>No account needed. The address changes every time it starts.</small></label>
+      <label class="provider"><input type="radio" name="provider" value="cloudflare">Cloudflare tunnel
+        <small>Your own domain, with a tunnel token from the Cloudflare dashboard.</small></label>
+      <label class="provider"><input type="radio" name="provider" value="ngrok">ngrok
+        <small>Free account. Add your free static domain to keep the address fixed.</small></label>
+    </div>
+
+    <div id="fields-cloudflare" class="hidden">
+      <label for="cf-token">Tunnel token</label>
+      <input type="password" id="cf-token" autocomplete="off" spellcheck="false">
+      <label for="cf-hostname">Public hostname (optional, for display)</label>
+      <input type="text" id="cf-hostname" placeholder="photos.example.com" spellcheck="false">
+      <p class="hint">In Cloudflare Zero Trust, create a tunnel, copy its token, and add a public hostname that points to <code id="cf-service">http://localhost:8000</code>.
+        <a href="https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/get-started/create-remote-tunnel/" target="_blank" rel="noreferrer">Guide</a></p>
+    </div>
+    <div id="fields-ngrok" class="hidden">
+      <label for="ngrok-token">Authtoken</label>
+      <input type="password" id="ngrok-token" autocomplete="off" spellcheck="false">
+      <label for="ngrok-domain">Static domain (optional)</label>
+      <input type="text" id="ngrok-domain" placeholder="your-name.ngrok-free.app" spellcheck="false">
+      <p class="hint">Get both from the <a href="https://dashboard.ngrok.com/get-started/your-authtoken" target="_blank" rel="noreferrer">ngrok dashboard</a>.</p>
+    </div>
+
+    <label><input type="checkbox" id="autostart"> Start automatically when the server starts</label>
+    <div class="row" style="margin-top:14px">
+      <button id="start">Start</button>
+      <button id="stop" class="secondary">Stop</button>
+      <span class="status"><span class="dot" id="tunnel-dot"></span><span id="tunnel-state">Stopped</span></span>
+    </div>
+    <p class="hint bad" id="tunnel-message"></p>
+
+    <div id="public" class="hidden" style="margin-top:14px">
+      <div class="row">
+        <div class="url" id="public-url"></div>
+        <button class="secondary" data-copy="public-url">Copy</button>
+      </div>
+      <p class="hint warn">Anyone who has this address can see your photos. Share it only with people you trust.</p>
+    </div>
+
+    <details>
+      <summary class="hint">Tunnel log</summary>
+      <pre id="tunnel-log">No output yet.</pre>
+    </details>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let formLoaded = false;
+
+async function api(path, body) {
+  const res = await fetch(path, body === undefined ? {} : {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || `Request failed (${res.status})`);
+  return data;
+}
+
+function selectedProvider() {
+  return document.querySelector('input[name=provider]:checked')?.value || 'cloudflare_quick';
+}
+
+function showFields() {
+  const p = selectedProvider();
+  $('fields-cloudflare').classList.toggle('hidden', p !== 'cloudflare');
+  $('fields-ngrok').classList.toggle('hidden', p !== 'ngrok');
+}
+
+function render(s) {
+  $('version').textContent = `Version ${s.version}.`;
+  $('lan-url').textContent = s.lan_url || s.local_url;
+  $('lan-missing').textContent = s.lan_url ? '' : 'No network address found. Check that this computer is connected to Wi-Fi or Ethernet.';
+  $('cf-service').textContent = s.local_url.replace('127.0.0.1', 'localhost');
+
+  renderFolders(s);
+
+  if (!formLoaded) {
+    formLoaded = true;
+    const t = s.tunnel_settings;
+    const provider = s.tunnel.provider || t.provider || 'cloudflare_quick';
+    document.querySelector(`input[name=provider][value=${provider}]`).checked = true;
+    $('cf-hostname').value = t.cloudflare_hostname || '';
+    $('ngrok-domain').value = t.ngrok_domain || '';
+    $('cf-token').placeholder = t.has_cloudflare_token ? 'Saved (leave empty to keep)' : 'Paste token';
+    $('ngrok-token').placeholder = t.has_ngrok_token ? 'Saved (leave empty to keep)' : 'Paste authtoken';
+    $('autostart').checked = t.autostart;
+    showFields();
+  }
+  const tunnel = s.tunnel;
+  const labels = { stopped: 'Stopped', starting: 'Starting', running: 'Running', failed: 'Failed' };
+  $('tunnel-dot').className = 'dot ' + tunnel.state;
+  $('tunnel-state').textContent = labels[tunnel.state];
+  $('tunnel-message').textContent = tunnel.message || '';
+  $('tunnel-message').className = 'hint' + (tunnel.state === 'failed' ? ' bad' : '');
+  const url = tunnel.state === 'running' ? tunnel.public_url : null;
+  $('public').classList.toggle('hidden', !url);
+  $('public-url').textContent = url || '';
+  if (tunnel.state === 'running' && !url) {
+    $('tunnel-message').textContent = 'Connected. Use the public hostname you configured in Cloudflare.';
+  }
+  $('tunnel-log').textContent = tunnel.log.length ? tunnel.log.join('\n') : 'No output yet.';
+  $('stop').disabled = tunnel.state === 'stopped';
+}
+
+let folders = [];
+let foldersKey = '';
+
+function renderFolders(s) {
+  const key = JSON.stringify([s.camera_dirs, s.camera_dirs_locked, s.face_worker]);
+  if (key === foldersKey) return;
+  foldersKey = key;
+  folders = s.camera_dirs.map((f) => f.path);
+  const list = $('folders');
+  list.replaceChildren(...s.camera_dirs.map((f) => {
+    const li = document.createElement('li');
+    li.className = 'folder';
+    const path = document.createElement('span');
+    path.className = 'path';
+    path.textContent = f.path;
+    if (!f.exists) {
+      const missing = document.createElement('div');
+      missing.className = 'missing';
+      missing.textContent = 'Not found (drive unplugged or folder moved?)';
+      path.append(missing);
+    }
+    const remove = document.createElement('button');
+    remove.className = 'secondary';
+    remove.textContent = 'Remove';
+    remove.disabled = s.camera_dirs_locked || s.camera_dirs.length < 2;
+    remove.title = s.camera_dirs.length < 2 ? 'At least one folder must be shared' : '';
+    remove.addEventListener('click', () => saveFolders(folders.filter((p) => p !== f.path)));
+    li.append(path, remove);
+    return li;
+  }));
+  $('new-folder').disabled = $('add-folder').disabled = s.camera_dirs_locked;
+  $('camera-hint').className = 'hint';
+  $('camera-hint').textContent = s.camera_dirs_locked
+    ? 'Set by CAMERA_DIR in the environment or .env file (separate several folders with ;).'
+    : s.face_worker
+      ? 'New folders get thumbnails and face recognition in the background. If two folders contain a file with the same name, the one listed first is shown.'
+      : 'New folders get thumbnails in the background. If two folders contain a file with the same name, the one listed first is shown.';
+}
+
+async function saveFolders(paths) {
+  try {
+    await api('/api/camera-dirs', { paths });
+    $('new-folder').value = '';
+    foldersKey = '';
+    await refresh();
+  } catch (e) { $('camera-hint').textContent = e.message; $('camera-hint').className = 'hint bad'; }
+}
+
+$('add-folder').addEventListener('click', () => {
+  const path = $('new-folder').value.trim();
+  if (path) saveFolders([...folders, path]);
+});
+$('new-folder').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('add-folder').click(); });
+
+async function refresh() {
+  try { render(await api('/api/status')); } catch (e) { $('tunnel-message').textContent = 'Server not reachable: ' + e.message; }
+}
+
+document.querySelectorAll('input[name=provider]').forEach((r) => r.addEventListener('change', showFields));
+
+$('start').addEventListener('click', async () => {
+  const provider = selectedProvider();
+  const body = { provider, autostart: $('autostart').checked, token: '', domain: '' };
+  if (provider === 'cloudflare') { body.token = $('cf-token').value; body.domain = $('cf-hostname').value; }
+  if (provider === 'ngrok') { body.token = $('ngrok-token').value; body.domain = $('ngrok-domain').value; }
+  try {
+    await api('/api/tunnel/start', body);
+    $('cf-token').value = $('ngrok-token').value = '';
+    formLoaded = false;
+    refresh();
+  } catch (e) { $('tunnel-message').textContent = e.message; $('tunnel-message').className = 'hint bad'; }
+});
+
+$('stop').addEventListener('click', async () => {
+  try { await api('/api/tunnel/stop', {}); $('autostart').checked = false; refresh(); } catch (e) { $('tunnel-message').textContent = e.message; }
+});
+
+document.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
+  await navigator.clipboard.writeText($(b.dataset.copy).textContent);
+  const old = b.textContent; b.textContent = 'Copied'; setTimeout(() => (b.textContent = old), 1200);
+}));
+
+refresh();
+setInterval(refresh, 2000);
+</script>
+</body>
+</html>

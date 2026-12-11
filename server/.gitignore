@@ -1,6 +1,10 @@
 thumbnails/
+onnxruntime/
 *.npy
 db.sqlite3
 __pycache__
 *.pyc
 *.db
+settings.json
+bin/
+logs/

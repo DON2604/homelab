@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:homelab_mobile/core/constants/api_constants.dart';
 import 'package:homelab_mobile/core/theme/app_theme.dart';
-import 'package:homelab_mobile/features/gallery/presentation/screens/gallery_screen.dart';
+import 'package:homelab_mobile/features/home/presentation/screens/home_screen.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await ApiConstants.load();
 
   // Status bar style — dark background, light icons
   SystemChrome.setSystemUIOverlayStyle(
@@ -42,8 +44,8 @@ class HomelabApp extends StatelessWidget {
       title: 'Homelab Photos',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.dark,
-      // Start directly on the gallery
-      home: const GalleryScreen(),
+      // Photos / Videos / Documents folders
+      home: const HomeScreen(),
     );
   }
 }

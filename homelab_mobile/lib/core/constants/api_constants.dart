@@ -1,9 +1,45 @@
+import 'package:shared_preferences/shared_preferences.dart';
+
 /// Central place for all API base URLs and endpoint builders.
-/// Change [baseUrl] to point to a different server.
+/// [baseUrl] is chosen by the user in the server settings dialog and
+/// persisted; a build-time default can be set with
+/// `--dart-define=SERVER_URL=http://192.168.1.10:8000`.
 class ApiConstants {
   ApiConstants._();
 
-  static const String baseUrl = 'http://192.168.0.207:8000';
+  static const String _prefsKey = 'server_url';
+  static String _baseUrl = normalizeUrl(
+    const String.fromEnvironment('SERVER_URL'),
+  );
+
+  static String get baseUrl => _baseUrl;
+  static bool get hasServer => _baseUrl.isNotEmpty;
+
+  /// Loads the saved server URL; call once before `runApp`.
+  static Future<void> load() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getString(_prefsKey);
+    if (saved != null && saved.isNotEmpty) _baseUrl = saved;
+  }
+
+  static Future<void> setBaseUrl(String url) async {
+    _baseUrl = normalizeUrl(url);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_prefsKey, _baseUrl);
+  }
+
+  /// Adds `http://` when no scheme is given and strips trailing slashes, so
+  /// `192.168.1.10:8000/` becomes `http://192.168.1.10:8000`.
+  static String normalizeUrl(String url) {
+    var u = url.trim();
+    if (u.isEmpty) return u;
+    if (!u.contains('://')) u = 'http://$u';
+    while (u.endsWith('/')) {
+      u = u.substring(0, u.length - 1);
+    }
+    return u;
+  }
+
   static const String mediaPrefix = '/media';
   static const String logsPrefix = '/logs';
   static const String facesPrefix = '/faces';
@@ -25,15 +61,15 @@ class ApiConstants {
 
   /// `GET /media/{filename}/thumbnail`
   static String thumbnailUrl(String filename) =>
-      '$baseUrl$mediaPrefix/$filename/thumbnail';
+      '$baseUrl$mediaPrefix/${Uri.encodeComponent(filename)}/thumbnail';
 
   /// `GET /media/{filename}/full`
   static String fullUrl(String filename) =>
-      '$baseUrl$mediaPrefix/$filename/full';
+      '$baseUrl$mediaPrefix/${Uri.encodeComponent(filename)}/full';
 
   /// `GET /media/{filename}/stream`
   static String streamUrl(String filename) =>
-      '$baseUrl$mediaPrefix/$filename/stream';
+      '$baseUrl$mediaPrefix/${Uri.encodeComponent(filename)}/stream';
 
   /// `GET /logs/?limit=`
   static String logsUrl({int limit = 100}) =>

@@ -12,21 +12,40 @@ import 'package:homelab_mobile/features/gallery/presentation/providers/provider_
 enum MediaFilter {
   all,
   images,
-  videos;
+  videos,
+  documents;
 
-  /// The value forwarded to the server as `filter_type`, or `null` for all.
+  /// The value forwarded to the server as `filter_type`, or `null` for
+  /// photos and videos.
   String? get queryValue => switch (this) {
     MediaFilter.all => null,
     MediaFilter.images => 'image',
     MediaFilter.videos => 'video',
+    MediaFilter.documents => 'document',
   };
 
   String get label => switch (this) {
     MediaFilter.all => 'Photos & Videos',
     MediaFilter.images => 'Photos',
     MediaFilter.videos => 'Videos',
+    MediaFilter.documents => 'Documents',
   };
 }
+
+/// The folder currently open; [mediaNotifierProvider] reloads when it changes.
+final mediaFilterProvider = StateProvider<MediaFilter>(
+  (ref) => MediaFilter.images,
+);
+
+/// Number of items in a folder, for the home screen.
+final folderCountProvider = FutureProvider.autoDispose.family<int, MediaFilter>(
+  (ref, filter) async {
+    final page = await ref
+        .watch(mediaRepositoryProvider)
+        .getMedia(skip: 0, limit: 1, filterType: filter.queryValue);
+    return page.total;
+  },
+);
 
 // ── State ─────────────────────────────────────────────────────────────────────
 
@@ -76,7 +95,7 @@ class MediaState {
 /// Usage:
 /// ```dart
 /// final state = ref.watch(mediaNotifierProvider);
-/// ref.read(mediaNotifierProvider.notifier).setFilter(MediaFilter.videos);
+/// ref.read(mediaNotifierProvider.notifier).setFilter(MediaFilter.documents);
 /// ref.read(mediaNotifierProvider.notifier).loadMore();
 /// ```
 class MediaNotifier extends AsyncNotifier<MediaState> {
@@ -85,21 +104,19 @@ class MediaNotifier extends AsyncNotifier<MediaState> {
   @override
   Future<MediaState> build() async {
     _repository = ref.watch(mediaRepositoryProvider);
-    return _fetchFirstPage(filter: MediaFilter.all);
+    return _fetchFirstPage(filter: ref.watch(mediaFilterProvider));
   }
 
   // ── Public API ────────────────────────────────────────────────────────
 
-  /// Applies a new filter and reloads items from page 1.
-  Future<void> setFilter(MediaFilter filter) async {
-    state = const AsyncLoading();
-    state = await AsyncValue.guard(() => _fetchFirstPage(filter: filter));
+  /// Applies a new filter; the provider rebuilds and reloads from page 1.
+  void setFilter(MediaFilter filter) {
+    ref.read(mediaFilterProvider.notifier).state = filter;
   }
 
   /// Refreshes the list from the beginning, keeping the current filter.
   Future<void> refresh() async {
-    final current = state.valueOrNull;
-    final filter = current?.activeFilter ?? MediaFilter.all;
+    final filter = ref.read(mediaFilterProvider);
     state = const AsyncLoading();
     state = await AsyncValue.guard(() => _fetchFirstPage(filter: filter));
   }

@@ -12,7 +12,7 @@ class MediaItem {
   /// Original filename, e.g. `IMG_20240101_120000.jpg`
   final String filename;
 
-  /// `'image'` or `'video'`
+  /// `'image'`, `'video'` or `'document'`
   final String type;
 
   /// File size in bytes
@@ -28,6 +28,13 @@ class MediaItem {
 
   bool get isVideo => type == 'video';
   bool get isImage => type == 'image';
+  bool get isDocument => type == 'document';
+
+  /// Lowercased extension without the dot, e.g. `pdf`; empty if none.
+  String get extension {
+    final dot = filename.lastIndexOf('.');
+    return dot < 0 ? '' : filename.substring(dot + 1).toLowerCase();
+  }
 
   /// Human-readable file size
   String get formattedSize {

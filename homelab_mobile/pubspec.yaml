@@ -39,6 +39,9 @@ dependencies:
   # Networking
   http: ^1.2.2
 
+  # Persists the chosen server URL
+  shared_preferences: ^2.3.3
+
   # Image caching & display
   cached_network_image: ^3.4.1
 
@@ -56,6 +59,10 @@ dependencies:
 
   # Google Fonts
   google_fonts: ^6.2.1
+
+  # Downloading documents and opening them in another app
+  path_provider: ^2.1.6
+  open_filex: ^5.0.0
 
 dev_dependencies:
   flutter_test:
