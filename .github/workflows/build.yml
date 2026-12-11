@@ -107,22 +107,40 @@ jobs:
           path: homelab_mobile/homelab-photos.apk
           if-no-files-found: error
 
+  # Pushes to main refresh the "latest" pre-release; v* tags get their own release.
   release:
     name: GitHub release
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     needs: [server, android]
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    concurrency:
+      group: release-${{ github.ref }}
+    env:
+      IS_TAG: ${{ startsWith(github.ref, 'refs/tags/v') }}
     steps:
+      - uses: actions/checkout@v4
+
       - uses: actions/download-artifact@v4
         with:
           path: dist
           merge-multiple: true
 
+      - name: Move the "latest" tag to this commit
+        if: env.IS_TAG != 'true'
+        run: |
+          git tag -f latest
+          git push -f origin latest
+
       - uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ env.IS_TAG == 'true' && github.ref_name || 'latest' }}
+          name: ${{ env.IS_TAG == 'true' && github.ref_name || 'Latest build' }}
+          prerelease: ${{ env.IS_TAG != 'true' }}
+          body: ${{ env.IS_TAG != 'true' && format('Built automatically from the latest commit on main ({0}).', github.sha) || '' }}
+          generate_release_notes: ${{ env.IS_TAG == 'true' }}
           files: dist/*
-          generate_release_notes: true
+          overwrite_files: true
 
           

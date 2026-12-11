@@ -49,7 +49,7 @@ cargo run --release --bin worker        # hourly face processing loop
 cargo run --release --bin worker -- --once   # single pass, then exit
 ```
 
-Pushing to `main` runs [`.github/workflows/build.yml`](../.github/workflows/build.yml), which tests and builds the server for Windows x64, Linux x64 and Linux arm64 and builds the release APK. Pushing a `v*` tag also publishes them as a GitHub release.
+Pushing to `main` runs [`.github/workflows/build.yml`](../.github/workflows/build.yml), which tests and builds the server for Windows x64, Linux x64 and Linux arm64 and builds the release APK. Each push to `main` publishes them to the **Latest build** pre-release on the Releases page, and pushing a `v*` tag (e.g. `git tag v1.0.0; git push origin v1.0.0`) creates a versioned release.
 
 ## Configuration
 
