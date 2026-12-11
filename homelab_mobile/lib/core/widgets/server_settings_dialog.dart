@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:homelab_mobile/core/constants/api_constants.dart';
 import 'package:homelab_mobile/core/theme/app_theme.dart';
+import 'package:homelab_mobile/core/widgets/qr_scanner_screen.dart';
 
 /// Asks for the server address, checks it answers `GET /` with
 /// `{"status": "ok"}`, and saves it. Resolves to `true` when a new address was
@@ -77,6 +78,19 @@ class _ServerSettingsDialogState extends State<_ServerSettingsDialog> {
     if (mounted) Navigator.pop(context, true);
   }
 
+  Future<void> _scan() async {
+    final text = await scanServerQr(context);
+    if (text == null || !mounted) return;
+    final url = ApiConstants.normalizeUrl(text);
+    final uri = Uri.tryParse(url);
+    if (uri == null || !uri.hasAuthority || !uri.scheme.startsWith('http')) {
+      setState(() => _error = 'That QR code is not a server address');
+      return;
+    }
+    _controller.text = url;
+    await _save();
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -88,9 +102,19 @@ class _ServerSettingsDialogState extends State<_ServerSettingsDialog> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Enter the address shown by the Homelab server on your PC, '
-            'e.g. http://192.168.1.10:8000, or its public tunnel URL.',
+            'Scan the QR code on the Homelab server page on your PC, or '
+            'type the address, e.g. http://192.168.1.10:8000, or its public '
+            'tunnel URL.',
             style: theme.textTheme.bodyMedium,
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: _checking ? null : _scan,
+              icon: const Icon(Icons.qr_code_scanner_rounded),
+              label: const Text('Scan QR code'),
+            ),
           ),
           const SizedBox(height: 16),
           TextField(

@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 use axum::{
     Json, Router,
-    extract::{Request, State, rejection::JsonRejection},
+    extract::{Query, Request, State, rejection::JsonRejection},
     http::{StatusCode, header},
     middleware::{self, Next},
     response::{Html, IntoResponse, Response},
@@ -28,6 +28,7 @@ pub fn router(state: AppState) -> Router {
     Router::new()
         .route("/", get(|| async { Html(PAGE) }))
         .route("/api/status", get(status))
+        .route("/api/qr", get(qr_code))
         .route("/api/camera-dirs", post(set_camera_dirs))
         .route("/api/tunnel/start", post(start_tunnel))
         .route("/api/tunnel/stop", post(stop_tunnel))
@@ -108,6 +109,30 @@ async fn status(State(state): State<AppState>) -> Json<Status> {
         tunnel: state.tunnel.status(),
         tunnel_settings,
     })
+}
+
+#[derive(Deserialize)]
+struct QrQuery {
+    text: String,
+}
+
+/// `text` as a QR code (SVG), for the app to scan instead of typing the address.
+async fn qr_code(Query(query): Query<QrQuery>) -> Result<Response, AppError> {
+    use qrcode::{EcLevel, QrCode, render::svg};
+
+    if query.text.is_empty() || query.text.len() > 300 {
+        return Err(AppError::bad_request("text must be 1 to 300 characters"));
+    }
+    let code = QrCode::with_error_correction_level(query.text.as_bytes(), EcLevel::M)
+        .map_err(|e| AppError::bad_request(e.to_string()))?;
+    let image = code
+        .render::<svg::Color>()
+        .min_dimensions(220, 220)
+        .quiet_zone(true)
+        .dark_color(svg::Color("#000000"))
+        .light_color(svg::Color("#ffffff"))
+        .build();
+    Ok(([(header::CONTENT_TYPE, "image/svg+xml")], image).into_response())
 }
 
 #[derive(Deserialize)]

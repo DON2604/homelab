@@ -7,10 +7,10 @@ Rust rewrite of the Python media/faces server in [`../server`](../server). It se
 1. Download the build for your system from the repository's **Actions** tab (latest "Build" run, under Artifacts) or from **Releases**: `homelab-server-windows-x64.zip`, `homelab-server-linux-x64.tar.gz` or `homelab-server-linux-arm64.tar.gz`. The Android app is `homelab-photos.apk`.
 2. Extract it and run `homelab-server.exe` (Windows) or `./homelab-server` (Linux). On Windows, allow it through the firewall on **private networks** when asked, or phones won't reach it.
 3. The admin page opens in your browser (`http://127.0.0.1:8001`). It shows:
-   - **Connect your phone**: the Wi-Fi address (e.g. `http://192.168.1.10:8000`) to type into the app.
+   - **Connect your phone**: the Wi-Fi address (e.g. `http://192.168.1.10:8000`) as a QR code and as text. The public tunnel address gets a QR code too.
    - **Shared folders**: the folders whose photos, videos and documents the app shows, merged into one gallery (defaults to your Pictures folder). Paste a path and click **Add folder**; **Remove** takes one out. If two folders contain a file with the same name, the one listed first is shown.
    - **Access from anywhere**: exposes the server to the internet through a tunnel (below).
-4. Install the APK on your phone, open it and enter the address. Tap the Online/Offline indicator to change it later. The app opens on three folders, Photos, Videos and Documents; tapping a document downloads it and opens it in a PDF or Office app on the phone.
+4. Install the APK on your phone and open it. In the server dialog tap **Scan QR code** and point the camera at the code on the admin page (or type the address). Tap the Online/Offline indicator to change the server later. The app opens on three folders, Photos, Videos and Documents; tapping a document downloads it and opens it in a PDF or Office app on the phone.
 
 Everything the server creates (database, thumbnails, models, settings) goes to a `data` folder next to the executable. Install `ffmpeg` for video thumbnails (`winget install ffmpeg`, `sudo apt install ffmpeg`). On Linux the binary needs OpenSSL 3 (Ubuntu 22.04+, Debian 12+).
 

@@ -42,6 +42,9 @@
   .folder .path { flex: 1; font: 14px ui-monospace, Consolas, monospace; word-break: break-all; }
   .folder .missing { color: var(--warn); font-size: 12px; }
   .folder button { padding: 6px 12px; }
+  .qr-row { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; margin-top: 10px; }
+  .qr-row > div { flex: 1; min-width: 240px; }
+  .qr { background: #fff; border-radius: 10px; flex: none; }
   .hidden { display: none !important; }
 </style>
 </head>
@@ -52,12 +55,17 @@
 
   <section class="card">
     <h2>Connect your phone</h2>
-    <p class="hint" style="margin-top:0">On the same Wi-Fi, enter this address in the app (tap the Online/Offline indicator).</p>
-    <div class="row" style="margin-top:10px">
-      <div class="url" id="lan-url">…</div>
-      <button class="secondary" data-copy="lan-url">Copy</button>
+    <p class="hint" style="margin-top:0">On the same Wi-Fi, open the app, tap the Online/Offline indicator and choose <b>Scan QR code</b>, or type the address.</p>
+    <div class="qr-row">
+      <img class="qr" id="lan-qr" alt="QR code for the Wi-Fi address" width="180" height="180">
+      <div>
+        <div class="row">
+          <div class="url" id="lan-url">…</div>
+          <button class="secondary" data-copy="lan-url">Copy</button>
+        </div>
+        <p class="hint" id="lan-missing"></p>
+      </div>
     </div>
-    <p class="hint" id="lan-missing"></p>
   </section>
 
   <section class="card">
@@ -107,11 +115,16 @@
     <p class="hint bad" id="tunnel-message"></p>
 
     <div id="public" class="hidden" style="margin-top:14px">
-      <div class="row">
-        <div class="url" id="public-url"></div>
-        <button class="secondary" data-copy="public-url">Copy</button>
+      <div class="qr-row">
+        <img class="qr" id="public-qr" alt="QR code for the public address" width="180" height="180">
+        <div>
+          <div class="row">
+            <div class="url" id="public-url"></div>
+            <button class="secondary" data-copy="public-url">Copy</button>
+          </div>
+          <p class="hint warn">Anyone who has this address can see your photos. Share it only with people you trust.</p>
+        </div>
       </div>
-      <p class="hint warn">Anyone who has this address can see your photos. Share it only with people you trust.</p>
     </div>
 
     <details>
@@ -144,9 +157,18 @@ function showFields() {
   $('fields-ngrok').classList.toggle('hidden', p !== 'ngrok');
 }
 
+// Only touch the image when the address changes, so it doesn't reload every poll.
+function setQr(id, text) {
+  const img = $(id);
+  if (img.dataset.text === text) return;
+  img.dataset.text = text;
+  img.src = '/api/qr?text=' + encodeURIComponent(text);
+}
+
 function render(s) {
   $('version').textContent = `Version ${s.version}.`;
   $('lan-url').textContent = s.lan_url || s.local_url;
+  setQr('lan-qr', s.lan_url || s.local_url);
   $('lan-missing').textContent = s.lan_url ? '' : 'No network address found. Check that this computer is connected to Wi-Fi or Ethernet.';
   $('cf-service').textContent = s.local_url.replace('127.0.0.1', 'localhost');
 
@@ -173,6 +195,7 @@ function render(s) {
   const url = tunnel.state === 'running' ? tunnel.public_url : null;
   $('public').classList.toggle('hidden', !url);
   $('public-url').textContent = url || '';
+  if (url) setQr('public-qr', url);
   if (tunnel.state === 'running' && !url) {
     $('tunnel-message').textContent = 'Connected. Use the public hostname you configured in Cloudflare.';
   }

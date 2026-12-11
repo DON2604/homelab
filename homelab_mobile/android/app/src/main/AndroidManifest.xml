@@ -1,6 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Required for all network access -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Scanning the server's QR code -->
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
 
     <application
         android:label="homelab_mobile"

@@ -63,6 +63,7 @@ dependencies:
   # Downloading documents and opening them in another app
   path_provider: ^2.1.6
   open_filex: ^5.0.0
+  mobile_scanner: ^7.5.0
 
 dev_dependencies:
   flutter_test:
